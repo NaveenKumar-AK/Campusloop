@@ -1,0 +1,26 @@
+{
+  "name": "campusloop-monorepo",
+  "version": "0.1.0",
+  "description": "CampusLoop - Peer-to-peer campus ecosystem foundation",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "npm --prefix server run dev",
+    "client": "npm --prefix client run dev",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "build:client": "npm --prefix client run build"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "keywords": [
+    "campusloop",
+    "peer-to-peer",
+    "campus-ecosystem",
+    "react",
+    "express",
+    "mongodb"
+  ],
+  "author": "CampusLoop Open Source Team",
+  "license": "MIT"
+}
