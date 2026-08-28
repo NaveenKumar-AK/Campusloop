@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   FileText,
   Eye,
@@ -8,15 +9,15 @@ import {
   Building2,
   GraduationCap,
   Calendar,
-  Layers,
   BookOpen,
-  FileCheck,
-  Tag
+  ArrowRight,
+  Sparkles
 } from 'lucide-react';
-import Badge from '../common/Badge';
 
 const NoteCard = ({ note }) => {
   if (!note) return null;
+
+  const noteId = note._id || note.id;
 
   // Format creation date
   const formatDate = (dateString) => {
@@ -108,16 +109,19 @@ const NoteCard = ({ note }) => {
         )}
       </div>
 
-      {/* Title */}
-      <h3
-        style={{
-          fontSize: '1.2rem',
-          lineHeight: '1.4',
-          marginBottom: '0.4rem',
-          color: 'var(--text-main)'
-        }}
-      >
-        {note.title}
+      {/* Title with Link to details */}
+      <h3 style={{ fontSize: '1.2rem', lineHeight: '1.4', marginBottom: '0.4rem' }}>
+        <Link
+          to={`/notes/${noteId}`}
+          style={{
+            color: 'var(--text-main)',
+            textDecoration: 'none'
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--primary)')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-main)')}
+        >
+          {note.title}
+        </Link>
       </h3>
 
       {/* Subject & Unit Info */}
@@ -228,7 +232,7 @@ const NoteCard = ({ note }) => {
         </div>
       </div>
 
-      {/* Engagement Footer (Views, Downloads, Votes) */}
+      {/* Engagement Footer (Views, Downloads, Votes & Details Link) */}
       <div
         style={{
           display: 'flex',
@@ -239,7 +243,7 @@ const NoteCard = ({ note }) => {
           color: 'var(--text-muted)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }} title="Total Views">
             <Eye size={14} style={{ color: 'var(--accent-cyan)' }} />
             <span>{note.views || 0}</span>
@@ -249,27 +253,39 @@ const NoteCard = ({ note }) => {
             <Download size={14} style={{ color: 'var(--success)' }} />
             <span>{note.downloads || 0}</span>
           </span>
+
+          {/* Voting Badge */}
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              fontSize: '0.75rem',
+              fontWeight: '700',
+              color: score >= 0 ? 'var(--credits-green)' : 'var(--danger)'
+            }}
+            title={`${upvoteCount} upvotes, ${downvoteCount} downvotes`}
+          >
+            <ThumbsUp size={12} />
+            <span>{score > 0 ? `+${score}` : score}</span>
+          </span>
         </div>
 
-        {/* Voting Badge */}
-        <div
+        {/* View Details Action Link */}
+        <Link
+          to={`/notes/${noteId}`}
+          className="btn btn-secondary"
           style={{
-            display: 'flex',
+            padding: '0.35rem 0.75rem',
+            fontSize: '0.78rem',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.4rem',
-            background: score >= 0 ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.08)',
-            border: `1px solid ${score >= 0 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)'}`,
-            padding: '0.2rem 0.55rem',
-            borderRadius: '9999px',
-            fontSize: '0.75rem',
-            fontWeight: '600',
-            color: score >= 0 ? 'var(--credits-green)' : 'var(--danger)'
+            gap: '0.3rem'
           }}
-          title={`${upvoteCount} upvotes, ${downvoteCount} downvotes`}
         >
-          <ThumbsUp size={12} />
-          <span>{score > 0 ? `+${score}` : score}</span>
-        </div>
+          <span>Details</span>
+          <ArrowRight size={13} />
+        </Link>
       </div>
     </div>
   );
