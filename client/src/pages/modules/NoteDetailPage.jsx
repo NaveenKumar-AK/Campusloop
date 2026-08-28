@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import API from '../../services/api';
 import {
   FileText,
@@ -15,11 +15,9 @@ import {
   ExternalLink,
   Tag,
   CheckCircle2,
-  User,
-  ShieldCheck,
   AlertCircle,
-  FileCheck,
-  Layers
+  Layers,
+  Sparkles
 } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import Alert from '../../components/common/Alert';
@@ -27,12 +25,13 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 const NoteDetailPage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
 
   const [note, setNote] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [downloading, setDownloading] = useState(false);
+  const [voting, setVoting] = useState(false);
+  const [voteFeedback, setVoteFeedback] = useState({ type: '', message: '' });
 
   useEffect(() => {
     const fetchNoteDetails = async () => {
@@ -68,16 +67,54 @@ const NoteDetailPage = () => {
     }
   }, [id]);
 
+  // Handle voting interaction (Upvote / Downvote toggle)
+  const handleVote = async (type) => {
+    if (voting || !note) return;
+
+    setVoting(true);
+    setVoteFeedback({ type: '', message: '' });
+
+    try {
+      const res = await API.put(`/notes/${id}/vote`, { type });
+      if (res.data && res.data.success) {
+        // Immediate state update from authoritative backend response
+        setNote((prev) => ({
+          ...prev,
+          upvoteCount: res.data.upvoteCount,
+          downvoteCount: res.data.downvoteCount,
+          score: res.data.score,
+          userVote: res.data.userVote
+        }));
+
+        setVoteFeedback({
+          type: 'success',
+          message: res.data.message || 'Vote recorded!'
+        });
+
+        // Clear feedback after 3 seconds
+        setTimeout(() => {
+          setVoteFeedback({ type: '', message: '' });
+        }, 3000);
+      }
+    } catch (err) {
+      console.error('Error voting on resource:', err);
+      setVoteFeedback({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to update vote. Please try again.'
+      });
+    } finally {
+      setVoting(false);
+    }
+  };
+
   // Handle download / access action
   const handleDownload = async () => {
     if (!note || !note.fileUrl) return;
 
     setDownloading(true);
     try {
-      // Record download count on backend
       const res = await API.post(`/notes/${id}/download`);
       if (res.data && res.data.success) {
-        // Update local download count
         setNote((prev) => ({
           ...prev,
           downloads: res.data.downloads ?? (prev.downloads + 1)
@@ -87,7 +124,6 @@ const NoteDetailPage = () => {
       console.warn('Could not record download metric:', err);
     } finally {
       setDownloading(false);
-      // Open file URL in new tab
       window.open(note.fileUrl, '_blank', 'noopener,noreferrer');
     }
   };
@@ -121,7 +157,7 @@ const NoteDetailPage = () => {
   if (loading) {
     return (
       <div className="page-wrapper" style={{ padding: '4rem 2rem' }}>
-        <LoadingSpinner text="Fetching resource details and incrementing view metrics..." />
+        <LoadingSpinner text="Fetching resource details..." />
       </div>
     );
   }
@@ -184,6 +220,7 @@ const NoteDetailPage = () => {
   const upvoteCount = note.upvoteCount ?? (note.upvotes ? note.upvotes.length : 0);
   const downvoteCount = note.downvoteCount ?? (note.downvotes ? note.downvotes.length : 0);
   const score = note.score ?? (upvoteCount - downvoteCount);
+  const userVote = note.userVote || null;
 
   return (
     <div className="page-wrapper">
@@ -209,7 +246,7 @@ const NoteDetailPage = () => {
           overflow: 'hidden'
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1.5rem' }}>
           <div style={{ flex: 1, minWidth: '300px' }}>
             {/* Meta Tags */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
@@ -322,6 +359,15 @@ const NoteDetailPage = () => {
         </div>
       </div>
 
+      {/* Vote Feedback Alert */}
+      {voteFeedback.message && (
+        <Alert
+          type={voteFeedback.type}
+          message={voteFeedback.message}
+          onClose={() => setVoteFeedback({ type: '', message: '' })}
+        />
+      )}
+
       {/* Main Content Layout Grid */}
       <div className="grid-2" style={{ gridTemplateColumns: '2fr 1fr', alignItems: 'flex-start' }}>
         {/* Left Column: Description & Tags */}
@@ -421,8 +467,156 @@ const NoteDetailPage = () => {
           </div>
         </div>
 
-        {/* Right Column: Academic Metadata, Uploader, & Metrics */}
+        {/* Right Column: Interactive Voting & Ratings, Academic Metadata, Uploader */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Interactive Voting & Quality Rating Card */}
+          <div
+            className="glass-card"
+            style={{
+              border: userVote === 'upvote'
+                ? '1px solid rgba(16, 185, 129, 0.5)'
+                : userVote === 'downvote'
+                ? '1px solid rgba(239, 68, 68, 0.5)'
+                : '1px solid var(--border-color)',
+              boxShadow: userVote === 'upvote'
+                ? '0 0 20px rgba(16, 185, 129, 0.15)'
+                : userVote === 'downvote'
+                ? '0 0 20px rgba(239, 68, 68, 0.15)'
+                : 'none'
+            }}
+          >
+            <h3 style={{ fontSize: '1.05rem', marginBottom: '0.85rem', color: 'var(--text-main)' }}>
+              Peer Rating & Voting
+            </h3>
+
+            {/* Net Score Highlight */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0.85rem 1rem',
+                background: 'rgba(0, 0, 0, 0.25)',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '1rem',
+                border: '1px solid var(--border-color)'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: '600' }}>
+                  Community Score
+                </div>
+                <div
+                  style={{
+                    fontSize: '1.75rem',
+                    fontWeight: '800',
+                    fontFamily: 'var(--font-heading)',
+                    color: score > 0 ? 'var(--credits-green)' : score < 0 ? 'var(--danger)' : 'var(--text-main)'
+                  }}
+                >
+                  {score > 0 ? `+${score}` : score}
+                </div>
+              </div>
+
+              <div style={{ textAlign: 'right', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                <div><strong>{upvoteCount}</strong> upvotes</div>
+                <div><strong>{downvoteCount}</strong> downvotes</div>
+              </div>
+            </div>
+
+            {/* Upvote / Downvote Interactive Controls */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              {/* Upvote Button */}
+              <button
+                onClick={() => handleVote('upvote')}
+                disabled={voting}
+                className="btn"
+                style={{
+                  padding: '0.75rem',
+                  fontSize: '0.9rem',
+                  fontWeight: '700',
+                  borderRadius: 'var(--radius-md)',
+                  cursor: voting ? 'not-allowed' : 'pointer',
+                  border: userVote === 'upvote'
+                    ? '1px solid rgba(16, 185, 129, 0.6)'
+                    : '1px solid var(--border-color)',
+                  backgroundColor: userVote === 'upvote'
+                    ? 'rgba(16, 185, 129, 0.2)'
+                    : 'rgba(255, 255, 255, 0.04)',
+                  color: userVote === 'upvote'
+                    ? '#34d399'
+                    : 'var(--text-main)',
+                  boxShadow: userVote === 'upvote'
+                    ? '0 0 14px rgba(16, 185, 129, 0.25)'
+                    : 'none',
+                  transition: 'var(--transition-fast)'
+                }}
+                title={userVote === 'upvote' ? 'Click to remove upvote' : 'Upvote this helpful resource'}
+              >
+                <ThumbsUp
+                  size={18}
+                  style={{
+                    fill: userVote === 'upvote' ? '#34d399' : 'none',
+                    color: userVote === 'upvote' ? '#34d399' : 'currentColor'
+                  }}
+                />
+                <span>Upvote ({upvoteCount})</span>
+              </button>
+
+              {/* Downvote Button */}
+              <button
+                onClick={() => handleVote('downvote')}
+                disabled={voting}
+                className="btn"
+                style={{
+                  padding: '0.75rem',
+                  fontSize: '0.9rem',
+                  fontWeight: '700',
+                  borderRadius: 'var(--radius-md)',
+                  cursor: voting ? 'not-allowed' : 'pointer',
+                  border: userVote === 'downvote'
+                    ? '1px solid rgba(239, 68, 68, 0.6)'
+                    : '1px solid var(--border-color)',
+                  backgroundColor: userVote === 'downvote'
+                    ? 'rgba(239, 68, 68, 0.2)'
+                    : 'rgba(255, 255, 255, 0.04)',
+                  color: userVote === 'downvote'
+                    ? '#f87171'
+                    : 'var(--text-main)',
+                  boxShadow: userVote === 'downvote'
+                    ? '0 0 14px rgba(239, 68, 68, 0.25)'
+                    : 'none',
+                  transition: 'var(--transition-fast)'
+                }}
+                title={userVote === 'downvote' ? 'Click to remove downvote' : 'Downvote this resource'}
+              >
+                <ThumbsDown
+                  size={18}
+                  style={{
+                    fill: userVote === 'downvote' ? '#f87171' : 'none',
+                    color: userVote === 'downvote' ? '#f87171' : 'currentColor'
+                  }}
+                />
+                <span>Downvote ({downvoteCount})</span>
+              </button>
+            </div>
+
+            {/* Voting Status Helper Text */}
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', textAlign: 'center', lineHeight: '1.4' }}>
+              {userVote === 'upvote' ? (
+                <span style={{ color: '#34d399', fontWeight: '600' }}>
+                  ✓ You upvoted this resource (Click again to withdraw)
+                </span>
+              ) : userVote === 'downvote' ? (
+                <span style={{ color: '#f87171', fontWeight: '600' }}>
+                  ✕ You downvoted this resource (Click again to withdraw)
+                </span>
+              ) : (
+                'Vote to help other students find the most useful study materials.'
+              )}
+            </div>
+          </div>
+
           {/* Academic Metadata Card */}
           <div className="glass-card">
             <h3 style={{ fontSize: '1.05rem', marginBottom: '1rem', color: 'var(--text-main)' }}>
@@ -500,13 +694,13 @@ const NoteDetailPage = () => {
             </div>
           </div>
 
-          {/* Metrics & Quality Stats Card */}
+          {/* Traffic Metrics Card */}
           <div className="glass-card">
             <h3 style={{ fontSize: '1.05rem', marginBottom: '1rem', color: 'var(--text-main)' }}>
-              Engagement & Ratings
+              Traffic & Usage
             </h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
               <div
                 style={{
                   background: 'rgba(0, 0, 0, 0.2)',
@@ -541,38 +735,6 @@ const NoteDetailPage = () => {
                 <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-main)' }}>
                   {note.downloads || 0}
                 </div>
-              </div>
-            </div>
-
-            {/* Voting Metrics Breakdown */}
-            <div
-              style={{
-                background: 'rgba(0, 0, 0, 0.2)',
-                padding: '0.85rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-color)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600' }}>Rating Score:</span>
-                <span
-                  style={{
-                    fontSize: '0.85rem',
-                    fontWeight: '800',
-                    color: score >= 0 ? 'var(--credits-green)' : 'var(--danger)'
-                  }}
-                >
-                  {score > 0 ? `+${score}` : score}
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-dim)' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <ThumbsUp size={13} style={{ color: 'var(--credits-green)' }} /> {upvoteCount} Upvotes
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <ThumbsDown size={13} style={{ color: 'var(--danger)' }} /> {downvoteCount} Downvotes
-                </span>
               </div>
             </div>
           </div>
