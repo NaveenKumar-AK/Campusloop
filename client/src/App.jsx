@@ -15,6 +15,7 @@ import Profile from './pages/Profile';
 import CampusAssistPage from './pages/modules/CampusAssistPage';
 import ResourceSharingPage from './pages/modules/ResourceSharingPage';
 import NoteSharePage from './pages/modules/NoteSharePage';
+import UploadNotePage from './pages/modules/UploadNotePage';
 import NoteDetailPage from './pages/modules/NoteDetailPage';
 import NotFoundPage from './pages/modules/NotFoundPage';
 
@@ -82,6 +83,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <NoteSharePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notes/upload"
+            element={
+              <ProtectedRoute>
+                <UploadNotePage />
               </ProtectedRoute>
             }
           />

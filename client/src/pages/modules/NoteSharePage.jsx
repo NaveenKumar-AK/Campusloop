@@ -170,7 +170,8 @@ const NoteSharePage = () => {
               Free Academic Access (0 Credits)
             </Badge>
 
-            <button
+            <Link
+              to="/notes/upload"
               className="btn btn-primary"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-purple) 0%, var(--primary) 100%)',
@@ -182,7 +183,7 @@ const NoteSharePage = () => {
             >
               <PlusCircle size={18} />
               Upload Resource
-            </button>
+            </Link>
           </div>
         </div>
       </div>
