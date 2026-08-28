@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../../middleware/authMiddleware');
+const { listResources, createResource, borrowResource, returnResource } = require('../../controllers/resourceController');
 
 /**
  * Module 2: Resource Sharing API Namespace: /api/resources
@@ -22,5 +23,10 @@ router.get('/status', protect, (req, res) => {
     }
   });
 });
+
+router.get('/', protect, listResources);
+router.post('/', protect, createResource);
+router.post('/:id/borrow', protect, borrowResource);
+router.post('/:id/return', protect, returnResource);
 
 module.exports = router;
