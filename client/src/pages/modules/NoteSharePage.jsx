@@ -1,117 +1,329 @@
-import React, { useEffect, useState } from 'react';
-import API from '../../services/api';
-import { FileText, Code, Server, MessageSquare, ThumbsUp, CheckCircle2, ArrowLeft } from 'lucide-react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import API from '../../services/api';
+import {
+  FileText,
+  PlusCircle,
+  BookOpen,
+  HelpCircle,
+  RotateCcw,
+  Sparkles,
+  ArrowLeft,
+  GraduationCap
+} from 'lucide-react';
 import Badge from '../../components/common/Badge';
+import Alert from '../../components/common/Alert';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import NoteCard from '../../components/noteshare/NoteCard';
+import NoteFilters from '../../components/noteshare/NoteFilters';
+
+const INITIAL_FILTERS = {
+  search: '',
+  department: 'All Departments',
+  year: 'All Years',
+  semester: 'All Semesters',
+  resourceType: 'All Types',
+  unit: 'All Units',
+  sort: 'newest'
+};
+
+const CATEGORY_TABS = [
+  { label: 'All Resources', type: 'All Types' },
+  { label: 'Lecture Notes', type: 'Lecture Notes' },
+  { label: 'PYQ Papers', type: 'Previous Year Question Paper' },
+  { label: 'Lab Manuals', type: 'Lab Manual' },
+  { label: 'Study Materials', type: 'Study Material' }
+];
 
 const NoteSharePage = () => {
-  const [status, setStatus] = useState(null);
+  const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+
+  // Fetch notes from Express API
+  const fetchNotes = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = {};
+      if (filters.search.trim()) params.search = filters.search.trim();
+      if (filters.department && filters.department !== 'All Departments') params.department = filters.department;
+      if (filters.year && filters.year !== 'All Years') params.year = filters.year;
+      if (filters.semester && filters.semester !== 'All Semesters') params.semester = filters.semester;
+      if (filters.resourceType && filters.resourceType !== 'All Types') params.resourceType = filters.resourceType;
+      if (filters.unit && filters.unit !== 'All Units') params.unit = filters.unit;
+      if (filters.sort) params.sort = filters.sort;
+
+      const res = await API.get('/notes', { params });
+      if (res.data && res.data.success) {
+        setNotes(res.data.notes || []);
+      } else {
+        setNotes([]);
+      }
+    } catch (err) {
+      console.error('Error fetching academic notes:', err);
+      setError(
+        err.response?.data?.message ||
+        'Unable to load academic resources. Please check your network connection.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
 
   useEffect(() => {
-    API.get('/notes/status')
-      .then((res) => {
-        setStatus(res.data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError('Failed to reach /api/notes/status backend endpoint.');
-        setLoading(false);
-      });
-  }, []);
+    // Fetch on filter or search updates (debounced for search keystrokes)
+    const timeoutId = setTimeout(() => {
+      fetchNotes();
+    }, 250);
+
+    return () => clearTimeout(timeoutId);
+  }, [fetchNotes]);
+
+  const handleFilterChange = (key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleResetFilters = () => {
+    setFilters(INITIAL_FILTERS);
+  };
 
   return (
     <div className="page-wrapper">
-      <Link to="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+      {/* Navigation Breadcrumb */}
+      <Link
+        to="/dashboard"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.4rem',
+          color: 'var(--text-muted)',
+          fontSize: '0.9rem',
+          marginBottom: '1.25rem'
+        }}
+      >
         <ArrowLeft size={16} /> Back to Dashboard
       </Link>
 
-      {/* Header Banner */}
-      <div className="glass-card" style={{ marginBottom: '2rem', borderLeft: '4px solid var(--accent-purple)' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+      {/* NoteShare Hero Header */}
+      <div
+        className="glass-card"
+        style={{
+          marginBottom: '2rem',
+          borderLeft: '4px solid var(--accent-purple)',
+          background: 'linear-gradient(135deg, rgba(30, 27, 75, 0.6) 0%, rgba(15, 23, 42, 0.95) 100%)',
+          position: 'relative',
+          overflow: 'hidden'
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            top: '-50px',
+            right: '-50px',
+            width: '200px',
+            height: '200px',
+            background: 'radial-gradient(circle, rgba(168, 85, 247, 0.25) 0%, transparent 70%)',
+            pointerEvents: 'none'
+          }}
+        />
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '1.5rem'
+          }}
+        >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-              <span className="badge badge-warning">Developer 3 Module Workspace</span>
-              <span className="badge badge-primary">Module 3</span>
+              <span className="badge badge-primary" style={{ backgroundColor: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', border: '1px solid rgba(168, 85, 247, 0.3)' }}>
+                Academic Knowledge Hub
+              </span>
+              <span style={{ color: 'var(--text-dim)', fontSize: '0.85rem' }}>• Module 3</span>
             </div>
-            <h1 style={{ fontSize: '2rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+
+            <h1
+              style={{
+                fontSize: '2.1rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                marginBottom: '0.5rem'
+              }}
+            >
               <FileText style={{ color: 'var(--accent-purple)' }} />
               NoteShare + Discussion Forum
             </h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginTop: '0.25rem' }}>
-              Academic knowledge repository and peer course discussion forum.
+
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', maxWidth: '680px' }}>
+              Discover, download, and share peer-verified lecture notes, previous-year question papers (PYQs), and syllabus materials across all university departments.
             </p>
           </div>
 
-          <Badge variant="primary">
-            Free Academic Access (No Credits Required)
-          </Badge>
-        </div>
-      </div>
+          {/* Action Header Items */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.75rem' }}>
+            <Badge variant="primary">
+              Free Academic Access (0 Credits)
+            </Badge>
 
-      {/* Backend API Connection Status Box */}
-      <div className="glass-card" style={{ marginBottom: '2rem' }}>
-        <h3 style={{ fontSize: '1.1rem', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Server size={18} style={{ color: 'var(--accent-purple)' }} />
-          Module API Integration Status
-        </h3>
-
-        {loading ? (
-          <LoadingSpinner text="Checking /api/notes/status..." />
-        ) : error ? (
-          <div style={{ color: 'var(--danger)', fontSize: '0.9rem' }}>{error}</div>
-        ) : (
-          <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)', borderRadius: 'var(--radius-md)', padding: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--success)', fontWeight: '600', marginBottom: '0.25rem' }}>
-              <CheckCircle2 size={18} /> Endpoint Connected: {status?.module} (/api/notes/status)
-            </div>
-            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              {status?.message}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Roadmap & Developer Guidance */}
-      <div className="glass-card">
-        <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Code size={20} style={{ color: 'var(--accent-purple)' }} />
-          Developer 3 Roadmap & Extension Guide
-        </h3>
-
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem', lineHeight: '1.6' }}>
-          This page represents the dedicated placeholder shell for <strong>NoteShare + Discussion Forum</strong>. The Express router namespace, user identity state, and department/year categorizations are pre-configured.
-        </p>
-
-        <div className="grid-2">
-          <div style={{ background: 'rgba(0,0,0,0.2)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-            <h4 style={{ fontSize: '1rem', color: 'var(--text-main)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <MessageSquare size={16} style={{ color: 'var(--accent-purple)' }} /> Features to Implement Here:
-            </h4>
-            <ul style={{ listStyle: 'none', padding: 0, fontSize: '0.88rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <li>• Upload & discover lecture notes, PDFs, PYQs, and lab manuals</li>
-              <li>• View & download metrics for academic resources</li>
-              <li>• Upvotes / downvotes & quality ranking algorithms</li>
-              <li>• Course-based discussion forum & comment threads</li>
-              <li>• Filter materials by Department & Academic Year</li>
-            </ul>
-          </div>
-
-          <div style={{ background: 'rgba(0,0,0,0.2)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-            <h4 style={{ fontSize: '1rem', color: 'var(--text-main)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Code size={16} style={{ color: 'var(--primary)' }} /> File Ownership for Developer 3:
-            </h4>
-            <ul style={{ listStyle: 'none', padding: 0, fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <li>• <strong>Frontend UI:</strong> <code>client/src/pages/modules/NoteSharePage.jsx</code></li>
-              <li>• <strong>Backend Routes:</strong> <code>server/routes/modules/notesRoutes.js</code></li>
-              <li>• <strong>Database Models:</strong> <code>server/models/modules/NoteItem.js</code></li>
-              <li>• <strong>API Endpoint:</strong> <code>/api/notes/*</code></li>
-            </ul>
+            <Link
+              to="/notes/upload"
+              className="btn btn-primary"
+              style={{
+                background: 'linear-gradient(135deg, var(--accent-purple) 0%, var(--primary) 100%)',
+                boxShadow: '0 4px 14px rgba(168, 85, 247, 0.35)',
+                fontSize: '0.95rem',
+                padding: '0.75rem 1.25rem'
+              }}
+              title="Upload study material or notes"
+            >
+              <PlusCircle size={18} />
+              Upload Resource
+            </Link>
           </div>
         </div>
       </div>
+
+      {/* Quick Resource Category Pills */}
+      <div
+        style={{
+          display: 'flex',
+          gap: '0.65rem',
+          marginBottom: '1.5rem',
+          overflowX: 'auto',
+          paddingBottom: '0.25rem'
+        }}
+      >
+        {CATEGORY_TABS.map((tab) => {
+          const isActive = filters.resourceType === tab.type;
+          return (
+            <button
+              key={tab.type}
+              onClick={() => handleFilterChange('resourceType', tab.type)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.5rem 1rem',
+                borderRadius: '9999px',
+                fontSize: '0.85rem',
+                fontWeight: '600',
+                cursor: 'pointer',
+                border: isActive
+                  ? '1px solid var(--accent-purple)'
+                  : '1px solid var(--border-color)',
+                backgroundColor: isActive
+                  ? 'rgba(168, 85, 247, 0.2)'
+                  : 'rgba(255, 255, 255, 0.03)',
+                color: isActive ? 'var(--text-main)' : 'var(--text-muted)',
+                transition: 'var(--transition-fast)'
+              }}
+            >
+              <BookOpen size={14} style={{ color: isActive ? 'var(--accent-purple)' : 'inherit' }} />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search & Filter Component */}
+      <NoteFilters
+        filters={filters}
+        onFilterChange={handleFilterChange}
+        onResetFilters={handleResetFilters}
+      />
+
+      {/* Error Alert */}
+      {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
+
+      {/* Results Header Count */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '1.25rem'
+        }}
+      >
+        <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: '600' }}>
+          {!loading && (
+            <span>
+              Showing <span style={{ color: 'var(--text-main)' }}>{notes.length}</span> {notes.length === 1 ? 'academic resource' : 'academic resources'}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Loading State */}
+      {loading && (
+        <div style={{ padding: '3rem 0' }}>
+          <LoadingSpinner text="Searching and loading academic materials..." />
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && notes.length === 0 && (
+        <div
+          className="glass-card"
+          style={{
+            textAlign: 'center',
+            padding: '3.5rem 2rem',
+            border: '1px dashed var(--border-color)'
+          }}
+        >
+          <div
+            style={{
+              width: '64px',
+              height: '64px',
+              borderRadius: '20px',
+              background: 'rgba(168, 85, 247, 0.12)',
+              border: '1px solid rgba(168, 85, 247, 0.25)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--accent-purple)',
+              marginBottom: '1.25rem'
+            }}
+          >
+            <BookOpen size={32} />
+          </div>
+
+          <h3 style={{ fontSize: '1.35rem', marginBottom: '0.5rem' }}>No Academic Resources Found</h3>
+          <p
+            style={{
+              color: 'var(--text-muted)',
+              fontSize: '0.9rem',
+              maxWidth: '480px',
+              margin: '0 auto 1.5rem auto',
+              lineHeight: '1.5'
+            }}
+          >
+            We couldn't find any study materials matching your current search query and filters. Try adjusting your search term or clearing department and year filters.
+          </p>
+
+          <button
+            onClick={handleResetFilters}
+            className="btn btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+          >
+            <RotateCcw size={15} />
+            Reset All Filters
+          </button>
+        </div>
+      )}
+
+      {/* Resource Cards Grid */}
+      {!loading && notes.length > 0 && (
+        <div className="grid-3" style={{ alignItems: 'stretch' }}>
+          {notes.map((note) => (
+            <NoteCard key={note._id || note.id} note={note} />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
