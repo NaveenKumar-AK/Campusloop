@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Activity,
   CheckCircle2,
@@ -38,8 +39,22 @@ const ActiveTaskBanner = ({
 }) => {
   if (!task) return null;
 
-  const isRequester = task.requester?._id === currentUserId || task.requester === currentUserId;
-  const isHelper = task.helper?._id === currentUserId || task.helper === currentUserId;
+  const { user: authUser } = useAuth();
+
+  const getUserId = (val) => {
+    if (!val) return '';
+    if (typeof val === 'object') {
+      return String(val._id || val.id || '');
+    }
+    return String(val);
+  };
+
+  const reqId = getUserId(task.requester);
+  const hlpId = getUserId(task.helper);
+  const loggedInId = getUserId(currentUserId || authUser);
+
+  const isRequester = Boolean(loggedInId && reqId && loggedInId === reqId);
+  const isHelper = Boolean(loggedInId && hlpId && loggedInId === hlpId);
 
   // Determine current step index
   const statusIndexMap = {
@@ -175,8 +190,21 @@ const ActiveTaskBanner = ({
               )}
 
               {(task.status === 'ACCEPTED' || task.status === 'PAYMENT_PENDING') && (
-                <button className="btn btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.9rem' }} onClick={() => onPay(task)}>
-                  <CreditCard size={16} /> Pay ₹{totalAmount} into Escrow
+                <button
+                  className="btn btn-primary"
+                  style={{
+                    padding: '0.55rem 1.25rem',
+                    fontSize: '0.95rem',
+                    fontWeight: '700',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent-purple) 100%)',
+                    boxShadow: '0 4px 14px var(--primary-glow)'
+                  }}
+                  onClick={() => onPay(task)}
+                >
+                  <CreditCard size={16} /> Pay Now (₹{totalAmount})
                 </button>
               )}
 
@@ -202,9 +230,9 @@ const ActiveTaskBanner = ({
           {/* HELPER ACTIONS */}
           {isHelper && (
             <>
-              {task.status === 'ACCEPTED' && (
-                <div style={{ color: 'var(--warning)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Clock size={15} /> Awaiting Requester to complete Escrow Payment (₹{totalAmount})...
+              {(task.status === 'ACCEPTED' || task.status === 'PAYMENT_PENDING') && (
+                <div style={{ color: 'var(--warning)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(245, 158, 11, 0.08)', padding: '0.4rem 0.8rem', borderRadius: 'var(--radius-sm)' }}>
+                  <Clock size={15} /> Waiting for requester to complete payment
                 </div>
               )}
 

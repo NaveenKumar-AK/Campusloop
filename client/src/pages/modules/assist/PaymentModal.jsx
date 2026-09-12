@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import API from '../../../services/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   CreditCard,
   QrCode,
@@ -9,12 +10,25 @@ import {
   X,
   CheckCircle2,
   AlertCircle,
-  Sparkles
+  Sparkles,
+  Clock
 } from 'lucide-react';
 import Alert from '../../../components/common/Alert';
 
 const PaymentModal = ({ isOpen, task, onClose, onSuccess }) => {
   if (!isOpen || !task) return null;
+
+  const { user } = useAuth();
+
+  const getUserId = (val) => {
+    if (!val) return '';
+    if (typeof val === 'object') return String(val._id || val.id || '');
+    return String(val);
+  };
+
+  const requesterId = getUserId(task.requester);
+  const loggedInUserId = getUserId(user);
+  const isRequester = Boolean(loggedInUserId && requesterId && loggedInUserId === requesterId);
 
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [upiId, setUpiId] = useState('student@okcampus');
@@ -126,96 +140,126 @@ const PaymentModal = ({ isOpen, task, onClose, onSuccess }) => {
           </div>
         </div>
 
-        <form onSubmit={handlePay}>
-          {/* Payment Method Selector */}
-          <div className="form-group">
-            <label className="form-label">Select Payment Method (Sandbox)</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <button
-                type="button"
-                className={`ca-category-btn ${paymentMethod === 'UPI' ? 'selected' : ''}`}
-                onClick={() => setPaymentMethod('UPI')}
-              >
-                <Smartphone size={18} />
-                <span>UPI / QR</span>
-              </button>
-
-              <button
-                type="button"
-                className={`ca-category-btn ${paymentMethod === 'CARD' ? 'selected' : ''}`}
-                onClick={() => setPaymentMethod('CARD')}
-              >
-                <CreditCard size={18} />
-                <span>Debit / Card</span>
-              </button>
+        {!isRequester ? (
+          <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem' }}>
+            <div
+              style={{
+                background: 'rgba(245, 158, 11, 0.1)',
+                border: '1px solid rgba(245, 158, 11, 0.3)',
+                color: 'var(--warning)',
+                padding: '1rem',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '1.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.6rem',
+                fontWeight: '600',
+                fontSize: '0.95rem'
+              }}
+            >
+              <Clock size={20} />
+              Waiting for requester to complete payment
             </div>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '1.5rem', lineHeight: '1.5' }}>
+              Only the authenticated task requester is authorized to initiate and approve online escrow payments for this errand. Once authorized, the task will automatically move to In Progress.
+            </p>
+            <button type="button" className="btn btn-secondary" style={{ width: '100%', padding: '0.6rem' }} onClick={onClose}>
+              Close
+            </button>
           </div>
-
-          {paymentMethod === 'UPI' ? (
+        ) : (
+          <form onSubmit={handlePay}>
+            {/* Payment Method Selector */}
             <div className="form-group">
-              <label className="form-label">Virtual UPI ID (GPay / PhonePe / Paytm)</label>
-              <input
-                type="text"
-                className="form-input"
-                value={upiId}
-                onChange={(e) => setUpiId(e.target.value)}
-                placeholder="e.g. name@okhdfcbank"
-                required
-              />
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '0.35rem' }}>
-                💡 Test UPI IDs: <code>student@upi</code> (Pass), <code>fail@upi</code> (Simulate failure).
+              <label className="form-label">Select Payment Method (Sandbox)</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <button
+                  type="button"
+                  className={`ca-category-btn ${paymentMethod === 'UPI' ? 'selected' : ''}`}
+                  onClick={() => setPaymentMethod('UPI')}
+                >
+                  <Smartphone size={18} />
+                  <span>UPI / QR</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`ca-category-btn ${paymentMethod === 'CARD' ? 'selected' : ''}`}
+                  onClick={() => setPaymentMethod('CARD')}
+                >
+                  <CreditCard size={18} />
+                  <span>Debit / Card</span>
+                </button>
               </div>
             </div>
-          ) : (
-            <>
+
+            {paymentMethod === 'UPI' ? (
               <div className="form-group">
-                <label className="form-label">Card Number</label>
+                <label className="form-label">Virtual UPI ID (GPay / PhonePe / Paytm)</label>
                 <input
                   type="text"
                   className="form-input"
-                  value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value)}
-                  placeholder="4111 2222 3333 4444"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  placeholder="e.g. name@okhdfcbank"
                   required
                 />
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '0.35rem' }}>
+                  💡 Test UPI IDs: <code>student@upi</code> (Pass), <code>fail@upi</code> (Simulate failure).
+                </div>
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            ) : (
+              <>
                 <div className="form-group">
-                  <label className="form-label">Expiry (MM/YY)</label>
+                  <label className="form-label">Card Number</label>
                   <input
                     type="text"
                     className="form-input"
-                    value={cardExpiry}
-                    onChange={(e) => setCardExpiry(e.target.value)}
+                    value={cardNumber}
+                    onChange={(e) => setCardNumber(e.target.value)}
+                    placeholder="4111 2222 3333 4444"
                     required
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label">CVV</label>
-                  <input
-                    type="password"
-                    maxLength={4}
-                    className="form-input"
-                    value={cardCvv}
-                    onChange={(e) => setCardCvv(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-            </>
-          )}
 
-          <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem' }}>
-            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-              <Lock size={16} />
-              {loading ? 'Securing Funds...' : `Authorize ₹${totalAmount}`}
-            </button>
-          </div>
-        </form>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div className="form-group">
+                    <label className="form-label">Expiry (MM/YY)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={cardExpiry}
+                      onChange={(e) => setCardExpiry(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">CVV</label>
+                    <input
+                      type="password"
+                      maxLength={4}
+                      className="form-input"
+                      value={cardCvv}
+                      onChange={(e) => setCardCvv(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem' }}>
+              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading || !isRequester}>
+                <Lock size={16} />
+                {loading ? 'Securing Funds...' : `Authorize ₹${totalAmount}`}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

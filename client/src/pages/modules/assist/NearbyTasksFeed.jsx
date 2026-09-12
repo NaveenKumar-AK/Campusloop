@@ -32,7 +32,7 @@ const CATEGORIES = [
   'Other'
 ];
 
-const NearbyTasksFeed = ({ onAcceptTask, activeTaskId }) => {
+const NearbyTasksFeed = ({ onAcceptTask, activeTaskId, refreshTrigger }) => {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -50,8 +50,8 @@ const NearbyTasksFeed = ({ onAcceptTask, activeTaskId }) => {
     longitude: 77.5946
   });
 
-  const fetchNearbyTasks = async () => {
-    setLoading(true);
+  const fetchNearbyTasks = async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     setError(null);
     try {
       const res = await API.get('/assist/nearby', {
@@ -74,8 +74,14 @@ const NearbyTasksFeed = ({ onAcceptTask, activeTaskId }) => {
   };
 
   useEffect(() => {
-    fetchNearbyTasks();
+    fetchNearbyTasks(false);
   }, [radius, category, sortBy]);
+
+  useEffect(() => {
+    if (refreshTrigger > 0) {
+      fetchNearbyTasks(true);
+    }
+  }, [refreshTrigger]);
 
   const handleAccept = async (task) => {
     if (!window.confirm(`Accept errand "${task.title}" for a locked reward of ₹${task.currentIncentive} (+15 CC upon completion)?`)) {

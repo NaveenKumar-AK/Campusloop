@@ -16,6 +16,8 @@ import {
 import LoadingSpinner from '../../../components/common/LoadingSpinner';
 import Alert from '../../../components/common/Alert';
 
+const STATUS_FILTERS = ['ALL', 'ACCEPTED', 'IN_PROGRESS', 'DELIVERED', 'COMPLETED'];
+
 const MyAssistanceView = ({
   onUpdateProgress,
   onCancelDispute,
@@ -25,12 +27,15 @@ const MyAssistanceView = ({
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedStatus, setSelectedStatus] = useState('ALL');
 
-  const fetchAssistanceTasks = async () => {
-    setLoading(true);
+  const fetchAssistanceTasks = async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     setError(null);
     try {
-      const res = await API.get('/assist/my-assistance');
+      const res = await API.get('/assist/my-assistance', {
+        params: { status: selectedStatus !== 'ALL' ? selectedStatus : undefined }
+      });
       if (res.data.success) {
         setTasks(res.data.tasks);
       }
@@ -42,17 +47,24 @@ const MyAssistanceView = ({
   };
 
   useEffect(() => {
-    fetchAssistanceTasks();
+    fetchAssistanceTasks(false);
+  }, [selectedStatus]);
+
+  useEffect(() => {
+    if (refreshTrigger > 0) {
+      fetchAssistanceTasks(true);
+    }
   }, [refreshTrigger]);
 
   const getStatusBadge = (status) => {
     switch (status) {
       case 'ACCEPTED':
+      case 'PAYMENT_PENDING':
         return <span className="badge badge-warning">Awaiting Requester Payment</span>;
       case 'PAYMENT_CONFIRMED':
-        return <span className="badge badge-credits">Payment Secured (Ready to Start)</span>;
+        return <span className="badge badge-credits">Payment Secured (In Progress)</span>;
       case 'IN_PROGRESS':
-        return <span className="badge badge-primary">On Errand</span>;
+        return <span className="badge badge-primary">On Errand (In Progress)</span>;
       case 'PURCHASED':
         return <span className="badge badge-primary" style={{ background: 'rgba(6, 182, 212, 0.2)', color: 'var(--accent-cyan)' }}>Item Purchased</span>;
       case 'DELIVERED':
@@ -70,7 +82,7 @@ const MyAssistanceView = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* Header */}
       <div className="glass-card" style={{ padding: '1.25rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
           <Truck size={22} style={{ color: 'var(--credits-green)' }} />
           <div>
             <h3 style={{ fontSize: '1.15rem' }}>My Assistance Workspace</h3>
@@ -78,6 +90,30 @@ const MyAssistanceView = ({
               Errands you've accepted to help peers with. Update progress, attach purchase proof, and collect payouts.
             </p>
           </div>
+        </div>
+
+        {/* Status Filters */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border-color)' }}>
+          {STATUS_FILTERS.map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setSelectedStatus(st)}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid',
+                borderColor: selectedStatus === st ? 'var(--primary)' : 'var(--border-color)',
+                background: selectedStatus === st ? 'var(--primary)' : 'rgba(255,255,255,0.03)',
+                color: selectedStatus === st ? '#fff' : 'var(--text-muted)',
+                fontSize: '0.8rem',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              {st}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -89,9 +125,11 @@ const MyAssistanceView = ({
       ) : tasks.length === 0 ? (
         <div className="glass-card" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
           <Truck size={42} style={{ color: 'var(--text-dim)', marginBottom: '0.75rem' }} />
-          <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem' }}>No active errands assigned</h4>
+          <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem' }}>No errands found</h4>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-            You haven't accepted any campus errand requests yet. Check the Nearby Errand Radar to find students needing help!
+            {selectedStatus === 'ALL'
+              ? "You haven't accepted any campus errand requests yet. Check the Nearby Errand Radar to find students needing help!"
+              : `No errands found with status "${selectedStatus}".`}
           </p>
         </div>
       ) : (
@@ -150,9 +188,9 @@ const MyAssistanceView = ({
 
                   {/* Helper Actions */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    {task.status === 'ACCEPTED' && (
-                      <div style={{ color: 'var(--warning)', fontSize: '0.82rem', padding: '0.4rem', textAlign: 'center', width: '100%' }}>
-                        ⏳ Requester is completing Escrow payment...
+                    {(task.status === 'ACCEPTED' || task.status === 'PAYMENT_PENDING') && (
+                      <div style={{ color: 'var(--warning)', fontSize: '0.82rem', padding: '0.4rem', textAlign: 'center', width: '100%', background: 'rgba(245, 158, 11, 0.08)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+                        <Clock size={14} /> Waiting for requester to complete payment
                       </div>
                     )}
 

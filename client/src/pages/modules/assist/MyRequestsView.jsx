@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import API from '../../../services/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   ShoppingBag,
   Clock,
@@ -27,15 +28,31 @@ const MyRequestsView = ({
   onRate,
   onCancelDispute,
   onViewReceipt,
-  refreshTrigger
+  refreshTrigger,
+  currentFilter,
+  onFilterChange
 }) => {
+  const { user } = useAuth();
+
+  const getUserId = (val) => {
+    if (!val) return '';
+    if (typeof val === 'object') return String(val._id || val.id || '');
+    return String(val);
+  };
+
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedStatus, setSelectedStatus] = useState('ALL');
+  const [internalStatus, setInternalStatus] = useState('ALL');
 
-  const fetchRequests = async () => {
-    setLoading(true);
+  const selectedStatus = currentFilter !== undefined ? currentFilter : internalStatus;
+  const setSelectedStatus = (newStatus) => {
+    if (onFilterChange) onFilterChange(newStatus);
+    setInternalStatus(newStatus);
+  };
+
+  const fetchRequests = async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     setError(null);
     try {
       const res = await API.get('/assist/my-requests', {
@@ -52,8 +69,14 @@ const MyRequestsView = ({
   };
 
   useEffect(() => {
-    fetchRequests();
-  }, [selectedStatus, refreshTrigger]);
+    fetchRequests(false);
+  }, [selectedStatus]);
+
+  useEffect(() => {
+    if (refreshTrigger > 0) {
+      fetchRequests(true);
+    }
+  }, [refreshTrigger]);
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -61,8 +84,10 @@ const MyRequestsView = ({
         return <span className="badge badge-warning">Awaiting Helper</span>;
       case 'ACCEPTED':
         return <span className="badge badge-primary">Helper Accepted (Pay Escrow)</span>;
+      case 'PAYMENT_PENDING':
+        return <span className="badge badge-warning">Payment Pending (Pay Escrow)</span>;
       case 'PAYMENT_CONFIRMED':
-        return <span className="badge badge-credits">Escrow Secured</span>;
+        return <span className="badge badge-credits">In Progress (Escrow Secured)</span>;
       case 'IN_PROGRESS':
         return <span className="badge badge-primary">Helper on Errand</span>;
       case 'PURCHASED':
@@ -202,9 +227,36 @@ const MyRequestsView = ({
                     )}
 
                     {(req.status === 'ACCEPTED' || req.status === 'PAYMENT_PENDING') && (
-                      <button className="btn btn-primary" style={{ width: '100%', padding: '0.45rem', fontSize: '0.85rem' }} onClick={() => onPay(req)}>
-                        <CreditCard size={15} /> Pay ₹{total} Escrow
-                      </button>
+                      (() => {
+                        const loggedInUserId = getUserId(user);
+                        const reqId = getUserId(req.requester);
+                        const isRequester = Boolean(loggedInUserId && reqId ? loggedInUserId === reqId : true);
+
+                        return isRequester ? (
+                          <button
+                            className="btn btn-primary"
+                            style={{
+                              width: '100%',
+                              padding: '0.55rem',
+                              fontSize: '0.9rem',
+                              fontWeight: '700',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '0.5rem',
+                              background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent-purple) 100%)',
+                              boxShadow: '0 4px 14px var(--primary-glow)'
+                            }}
+                            onClick={() => onPay(req)}
+                          >
+                            <CreditCard size={16} /> Pay Now (₹{total})
+                          </button>
+                        ) : (
+                          <div style={{ color: 'var(--warning)', fontSize: '0.82rem', padding: '0.4rem', textAlign: 'center', width: '100%', background: 'rgba(245, 158, 11, 0.08)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+                            <Clock size={14} /> Waiting for requester to complete payment
+                          </div>
+                        );
+                      })()
                     )}
 
                     {req.purchaseProof?.receiptUrl && (

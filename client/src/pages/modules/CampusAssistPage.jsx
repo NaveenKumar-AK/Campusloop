@@ -42,6 +42,7 @@ const CampusAssistPage = () => {
   const { user, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState('nearby');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [requestsFilter, setRequestsFilter] = useState('ALL');
 
   // Active Task for prominent hero stepper
   const [activeTask, setActiveTask] = useState(null);
@@ -106,13 +107,41 @@ const CampusAssistPage = () => {
     }
   };
 
+  // Live polling for cross-user updates (requester <-> helper sync)
+  useEffect(() => {
+    fetchActiveTask();
+    fetchUnreadNotifications();
+
+    const interval = setInterval(() => {
+      fetchActiveTask();
+      fetchUnreadNotifications();
+      setRefreshKey((prev) => prev + 1);
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, []);
+
   useEffect(() => {
     fetchActiveTask();
     fetchUnreadNotifications();
   }, [refreshKey]);
 
+  const getUserId = (val) => {
+    if (!val) return '';
+    if (typeof val === 'object') return String(val._id || val.id || '');
+    return String(val);
+  };
+
   // Modal Handlers
-  const handleOpenPay = (task) => setPaymentModalData({ isOpen: true, task });
+  const handleOpenPay = (task) => {
+    const loggedInId = getUserId(user);
+    const reqId = getUserId(task?.requester);
+    if (loggedInId && reqId && loggedInId !== reqId) {
+      setBannerAlert({ type: 'error', message: 'Only the task requester can authorize payment for this task.' });
+      return;
+    }
+    setPaymentModalData({ isOpen: true, task });
+  };
   const handleOpenIncreaseIncentive = (task) => setIncentiveModalData({ isOpen: true, task });
   const handleOpenReceipt = (task, mode = 'view') => setReceiptModalData({ isOpen: true, mode, task });
   const handleOpenRate = (task) => setRatingModalData({ isOpen: true, task });
@@ -352,6 +381,7 @@ const CampusAssistPage = () => {
               setActiveTab('my-assistance');
             }}
             activeTaskId={activeTask?._id}
+            refreshTrigger={refreshKey}
           />
         )}
 
@@ -365,6 +395,8 @@ const CampusAssistPage = () => {
             onCancelDispute={handleOpenCancelDispute}
             onViewReceipt={(task) => handleOpenReceipt(task, 'view')}
             refreshTrigger={refreshKey}
+            currentFilter={requestsFilter}
+            onFilterChange={setRequestsFilter}
           />
         )}
 
@@ -398,6 +430,7 @@ const CampusAssistPage = () => {
         onClose={() => setIsCreateOpen(false)}
         onSuccess={(newTask, newCredits) => {
           setBannerAlert({ type: 'success', message: `Errand request "${newTask.title}" created successfully! 10 CC deducted.` });
+          setRequestsFilter('ALL');
           triggerRefresh();
           setActiveTab('my-requests');
         }}
@@ -410,7 +443,9 @@ const CampusAssistPage = () => {
         onClose={() => setPaymentModalData({ isOpen: false, task: null })}
         onSuccess={(updatedTask, txn) => {
           setBannerAlert({ type: 'success', message: `Online payment of ₹${txn.totalAmount} secured in Escrow! Errand is now in progress.` });
+          setRequestsFilter('IN_PROGRESS');
           triggerRefresh();
+          setActiveTab('my-requests');
         }}
       />
 

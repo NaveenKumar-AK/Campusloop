@@ -254,7 +254,13 @@ const getMyRequests = async (req, res, next) => {
     const query = { requester: req.user._id };
 
     if (status && status !== 'ALL') {
-      query.status = status;
+      if (status === 'IN_PROGRESS') {
+        query.status = { $in: ['IN_PROGRESS', 'PAYMENT_CONFIRMED'] };
+      } else if (status === 'ACCEPTED') {
+        query.status = { $in: ['ACCEPTED', 'PAYMENT_PENDING'] };
+      } else {
+        query.status = status;
+      }
     }
 
     const requests = await AssistTask.find(query)
@@ -282,7 +288,13 @@ const getMyAssistance = async (req, res, next) => {
     const query = { helper: req.user._id };
 
     if (status && status !== 'ALL') {
-      query.status = status;
+      if (status === 'IN_PROGRESS') {
+        query.status = { $in: ['IN_PROGRESS', 'PAYMENT_CONFIRMED'] };
+      } else if (status === 'ACCEPTED') {
+        query.status = { $in: ['ACCEPTED', 'PAYMENT_PENDING'] };
+      } else {
+        query.status = status;
+      }
     }
 
     const tasks = await AssistTask.find(query)
@@ -489,8 +501,9 @@ const processTaskPayment = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Task not found' });
     }
 
-    // Authorization check
-    if (task.requester._id.toString() !== req.user._id.toString()) {
+    // Authorization check: Only authenticated task requester can authorize payment
+    const taskRequesterId = task.requester?._id ? task.requester._id.toString() : task.requester?.toString();
+    if (!taskRequesterId || taskRequesterId !== req.user._id.toString()) {
       return res.status(403).json({ success: false, message: 'Only the task requester can authorize payment' });
     }
 
@@ -508,7 +521,19 @@ const processTaskPayment = async (req, res, next) => {
       });
     }
 
-    const expectedTotal = task.itemCost + task.currentIncentive;
+    // Guard against duplicate payments
+    const existingTxn = await AssistTransaction.findOne({
+      task: task._id,
+      paymentStatus: { $in: ['HELD_IN_ESCROW', 'RELEASED_TO_HELPER'] }
+    });
+    if (existingTxn) {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment has already been processed and secured in Escrow for this task.'
+      });
+    }
+
+    const expectedTotal = Number(task.itemCost) + Number(task.currentIncentive);
     if (clientTotal !== undefined && Number(clientTotal) !== expectedTotal) {
       return res.status(400).json({
         success: false,
@@ -559,11 +584,11 @@ const processTaskPayment = async (req, res, next) => {
       refundStatus: 'NONE'
     });
 
-    // Update Task Status
-    task.status = 'PAYMENT_CONFIRMED';
+    // Update Task Status directly to IN_PROGRESS
+    task.status = 'IN_PROGRESS';
     task.timeline.push({
-      status: 'PAYMENT_CONFIRMED',
-      note: `Online payment of ₹${paymentResult.totalAmount} confirmed & secured in Escrow. Helper can now begin errand.`,
+      status: 'IN_PROGRESS',
+      note: `Online payment of ₹${paymentResult.totalAmount} verified & secured in Escrow. Errand is now in progress.`,
       actor: req.user._id
     });
     await task.save();
@@ -575,7 +600,7 @@ const processTaskPayment = async (req, res, next) => {
       task: task._id,
       type: 'PAYMENT_CONFIRMED',
       title: 'Payment Secured in Escrow!',
-      message: `${task.requester.name} has paid ₹${paymentResult.totalAmount} (held in escrow). You can now proceed to purchase and deliver the item.`
+      message: `${task.requester.name} has paid ₹${paymentResult.totalAmount} (held in escrow). Errand is now in progress. You can now proceed to purchase and deliver the item.`
     });
 
     res.json({
@@ -611,7 +636,7 @@ const updateTaskProgress = async (req, res, next) => {
     }
 
     const validTransitions = {
-      PAYMENT_CONFIRMED: ['IN_PROGRESS', 'PURCHASED'],
+      PAYMENT_CONFIRMED: ['IN_PROGRESS', 'PURCHASED', 'DELIVERED'],
       ACCEPTED: ['IN_PROGRESS'], // In case offline flow or fallback
       IN_PROGRESS: ['PURCHASED', 'DELIVERED'],
       PURCHASED: ['DELIVERED']
